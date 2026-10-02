@@ -128,4 +128,4 @@ http://127.0.0.1:8000/admin/.
 
 ## Автор
 
-Крис Брайант — [chrisbryant102](https://github.com/chrisbryant102)
+Рысаев Ильдус — [chrisbryant102](https://github.com/chrisbryant102)

@@ -1,9 +1,11 @@
-from django.shortcuts import get_object_or_404, redirect
+from django.http import Http404
+from django.shortcuts import redirect
 
-from .models import Recipe
+from recipes.models import Recipe
 
 
 def short_link_redirect(request, pk):
     """Перенаправляет короткую ссылку на страницу рецепта."""
-    get_object_or_404(Recipe, pk=pk)
+    if not Recipe.objects.filter(pk=pk).exists():
+        raise Http404(f'Рецепт с id={pk} не найден.')
     return redirect(f'/recipes/{pk}/')

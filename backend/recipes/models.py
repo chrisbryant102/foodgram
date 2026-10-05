@@ -3,7 +3,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 from recipes.constants import (EMAIL_MAX_LENGTH, MEASUREMENT_UNIT_MAX_LENGTH,
-                               MIN_VALUE, NAME_MAX_LENGTH,
+                               MIN_AMOUNT, MIN_COOKING_TIME, NAME_MAX_LENGTH,
                                PRODUCT_NAME_MAX_LENGTH, RECIPE_NAME_MAX_LENGTH,
                                TAG_MAX_LENGTH, USERNAME_MAX_LENGTH)
 from recipes.validators import validate_username
@@ -82,7 +82,9 @@ class Tag(models.Model):
     """Тег рецепта."""
 
     name = models.CharField('Название', max_length=TAG_MAX_LENGTH, unique=True)
-    slug = models.SlugField('Слаг', max_length=TAG_MAX_LENGTH, unique=True)
+    slug = models.SlugField(
+        'Идентификатор', max_length=TAG_MAX_LENGTH, unique=True
+    )
 
     class Meta:
         verbose_name = 'Тег'
@@ -122,7 +124,6 @@ class Recipe(models.Model):
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name='recipes',
         verbose_name='Автор',
     )
     name = models.CharField('Название', max_length=RECIPE_NAME_MAX_LENGTH)
@@ -130,17 +131,12 @@ class Recipe(models.Model):
     text = models.TextField('Описание')
     cooking_time = models.PositiveSmallIntegerField(
         'Время приготовления (мин)',
-        validators=(MinValueValidator(MIN_VALUE),),
+        validators=(MinValueValidator(MIN_COOKING_TIME),),
     )
-    tags = models.ManyToManyField(
-        Tag,
-        related_name='recipes',
-        verbose_name='Теги',
-    )
+    tags = models.ManyToManyField(Tag, verbose_name='Теги')
     ingredients = models.ManyToManyField(
         Ingredient,
         through='RecipeIngredient',
-        related_name='recipes',
         verbose_name='Продукты',
     )
     pub_date = models.DateTimeField('Дата публикации', auto_now_add=True)
@@ -149,6 +145,7 @@ class Recipe(models.Model):
         verbose_name = 'Рецепт'
         verbose_name_plural = 'Рецепты'
         ordering = ('-pub_date',)
+        default_related_name = 'recipes'
 
     def __str__(self):
         return self.name
@@ -160,23 +157,22 @@ class RecipeIngredient(models.Model):
     recipe = models.ForeignKey(
         Recipe,
         on_delete=models.CASCADE,
-        related_name='recipe_ingredients',
         verbose_name='Рецепт',
     )
     ingredient = models.ForeignKey(
         Ingredient,
         on_delete=models.CASCADE,
-        related_name='recipe_ingredients',
         verbose_name='Продукт',
     )
     amount = models.PositiveSmallIntegerField(
         'Количество',
-        validators=(MinValueValidator(MIN_VALUE),),
+        validators=(MinValueValidator(MIN_AMOUNT),),
     )
 
     class Meta:
         verbose_name = 'Продукт в рецепте'
         verbose_name_plural = 'Продукты в рецептах'
+        default_related_name = 'recipe_ingredients'
         constraints = (
             models.UniqueConstraint(
                 fields=('recipe', 'ingredient'),
@@ -204,6 +200,7 @@ class UserRecipe(models.Model):
 
     class Meta:
         abstract = True
+        default_related_name = '%(class)ss'
         constraints = (
             models.UniqueConstraint(
                 fields=('user', 'recipe'),
@@ -221,7 +218,6 @@ class Favorite(UserRecipe):
     class Meta(UserRecipe.Meta):
         verbose_name = 'Избранное'
         verbose_name_plural = 'Избранное'
-        default_related_name = 'favorites'
 
 
 class ShoppingCart(UserRecipe):
@@ -230,4 +226,3 @@ class ShoppingCart(UserRecipe):
     class Meta(UserRecipe.Meta):
         verbose_name = 'Список покупок'
         verbose_name_plural = 'Списки покупок'
-        default_related_name = 'shopping_carts'

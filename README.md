@@ -1,5 +1,9 @@
 # Фудграм
 
+[![Foodgram workflow](https://github.com/chrisbryant102/foodgram/actions/workflows/main.yml/badge.svg)](https://github.com/chrisbryant102/foodgram/actions/workflows/main.yml)
+
+Адрес сайта: https://foodgramrysaev.duckdns.org
+
 «Фудграм» — сайт, на котором пользователи публикуют свои рецепты, добавляют
 чужие рецепты в избранное и подписываются на других авторов. Зарегистрированным
 пользователям доступен сервис «Список покупок»: он позволяет собрать продукты
@@ -56,9 +60,11 @@
 
    ```
    SECRET_KEY=любой-секретный-ключ
+   USE_SQLITE=True
    ```
 
-   Без переменных PostgreSQL проект использует SQLite.
+   Строка `USE_SQLITE=True` включает SQLite для локальной разработки.
+   Без неё проект использует PostgreSQL.
 
 4. Выполнить миграции, загрузить продукты и теги, создать суперпользователя:
 

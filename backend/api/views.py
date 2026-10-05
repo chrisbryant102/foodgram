@@ -131,9 +131,8 @@ class RecipeViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
 
-    @staticmethod
-    def _add_to(model, request, pk):
-        recipe = get_object_or_404(Recipe, pk=pk)
+    def _add_to(self, model, request):
+        recipe = self.get_object()
         _, created = model.objects.get_or_create(
             user=request.user, recipe=recipe
         )
@@ -158,7 +157,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
         permission_classes=(IsAuthenticated,),
     )
     def favorite(self, request, pk=None):
-        return self._add_to(Favorite, request, pk)
+        return self._add_to(Favorite, request)
 
     @favorite.mapping.delete
     def remove_favorite(self, request, pk=None):
@@ -170,7 +169,7 @@ class RecipeViewSet(viewsets.ModelViewSet):
         permission_classes=(IsAuthenticated,),
     )
     def shopping_cart(self, request, pk=None):
-        return self._add_to(ShoppingCart, request, pk)
+        return self._add_to(ShoppingCart, request)
 
     @shopping_cart.mapping.delete
     def remove_shopping_cart(self, request, pk=None):
@@ -181,13 +180,14 @@ class RecipeViewSet(viewsets.ModelViewSet):
         return FileResponse(
             render_shopping_list(
                 RecipeIngredient.objects
-                .filter(recipe__shopping_carts__user=request.user)
+                .filter(recipe__shoppingcarts__user=request.user)
                 .values('ingredient__name', 'ingredient__measurement_unit')
                 .annotate(total=Sum('amount'))
                 .order_by('ingredient__name'),
                 Recipe.objects
-                .filter(shopping_carts__user=request.user)
-                .select_related('author'),
+                .filter(shoppingcarts__user=request.user)
+                .select_related('author')
+                .prefetch_related('tags'),
             ),
             as_attachment=True,
             filename='shopping_list.txt',

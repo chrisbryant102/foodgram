@@ -5,7 +5,7 @@ from djoser.serializers import UserSerializer as DjoserUserSerializer
 from rest_framework import serializers
 
 from api.fields import Base64ImageField
-from recipes.constants import MIN_VALUE
+from recipes.constants import MIN_AMOUNT, MIN_COOKING_TIME
 from recipes.models import (Favorite, Ingredient, Recipe, RecipeIngredient,
                             ShoppingCart, Subscription, Tag, User)
 
@@ -63,15 +63,12 @@ class UserWithRecipesSerializer(UserSerializer):
         read_only_fields = fields
 
     def get_recipes(self, author):
-        recipes = author.recipes.all()
-        try:
-            recipes = recipes[
-                :int(self.context['request'].GET['recipes_limit'])
-            ]
-        except (KeyError, ValueError):
-            pass
         return RecipeShortSerializer(
-            recipes, many=True, context=self.context
+            author.recipes.all()[
+                :int(self.context['request'].GET.get('recipes_limit', 10**10))
+            ],
+            many=True,
+            context=self.context,
         ).data
 
 
@@ -80,7 +77,6 @@ class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
         fields = ('id', 'name', 'slug')
-        read_only_fields = fields
 
 
 class IngredientSerializer(serializers.ModelSerializer):
@@ -88,7 +84,6 @@ class IngredientSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ingredient
         fields = ('id', 'name', 'measurement_unit')
-        read_only_fields = fields
 
 
 class RecipeIngredientReadSerializer(serializers.ModelSerializer):
@@ -148,7 +143,7 @@ class RecipeIngredientWriteSerializer(serializers.Serializer):
     id = serializers.PrimaryKeyRelatedField(
         queryset=Ingredient.objects.all()
     )
-    amount = serializers.IntegerField(min_value=MIN_VALUE)
+    amount = serializers.IntegerField(min_value=MIN_AMOUNT)
 
 
 class RecipeWriteSerializer(serializers.ModelSerializer):
@@ -159,7 +154,7 @@ class RecipeWriteSerializer(serializers.ModelSerializer):
         queryset=Tag.objects.all(), many=True
     )
     image = Base64ImageField()
-    cooking_time = serializers.IntegerField(min_value=MIN_VALUE)
+    cooking_time = serializers.IntegerField(min_value=MIN_COOKING_TIME)
 
     class Meta:
         model = Recipe
@@ -178,7 +173,7 @@ class RecipeWriteSerializer(serializers.ModelSerializer):
         ]
         if duplicates:
             raise serializers.ValidationError(
-                {field: f'Повторяются: {", ".join(duplicates)}.'}
+                {field: f'Повторяются: {duplicates}'}
             )
 
     def validate(self, attrs):
@@ -211,11 +206,9 @@ class RecipeWriteSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, recipe, validated_data):
-        ingredients = validated_data.pop('ingredients')
-        tags = validated_data.pop('tags')
-        recipe.tags.set(tags)
+        recipe.tags.set(validated_data.pop('tags'))
         recipe.recipe_ingredients.all().delete()
-        self._save_ingredients(recipe, ingredients)
+        self._save_ingredients(recipe, validated_data.pop('ingredients'))
         return super().update(recipe, validated_data)
 
     def to_representation(self, recipe):

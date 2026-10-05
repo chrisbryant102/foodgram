@@ -40,4 +40,4 @@ class RecipeFilter(filters.FilterSet):
         return self._filter_by_user(recipes, value, 'favorites__user')
 
     def filter_is_in_shopping_cart(self, recipes, name, value):
-        return self._filter_by_user(recipes, value, 'shopping_carts__user')
+        return self._filter_by_user(recipes, value, 'shoppingcarts__user')

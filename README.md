@@ -2,8 +2,6 @@
 
 [![Foodgram workflow](https://github.com/chrisbryant102/foodgram/actions/workflows/main.yml/badge.svg)](https://github.com/chrisbryant102/foodgram/actions/workflows/main.yml)
 
-Адрес сайта: https://foodgramrysaev.duckdns.org
-
 «Фудграм» — сайт, на котором пользователи публикуют свои рецепты, добавляют
 чужие рецепты в избранное и подписываются на других авторов. Зарегистрированным
 пользователям доступен сервис «Список покупок»: он позволяет собрать продукты

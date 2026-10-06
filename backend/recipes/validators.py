@@ -3,6 +3,7 @@ import re
 from django.core.exceptions import ValidationError
 
 USERNAME_ALLOWED_PATTERN = r'[\w.@+-]'
+WRONG_SYMBOLS_MESSAGE = 'Недопустимые символы в нике: {}'
 
 
 def validate_username(username):
@@ -10,6 +11,6 @@ def validate_username(username):
     wrong_symbols = re.sub(USERNAME_ALLOWED_PATTERN, '', username)
     if wrong_symbols:
         raise ValidationError(
-            f'Недопустимые символы в нике: {"".join(set(wrong_symbols))}'
+            WRONG_SYMBOLS_MESSAGE.format(''.join(set(wrong_symbols)))
         )
     return username

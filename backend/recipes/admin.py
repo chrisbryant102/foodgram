@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.contrib.auth.models import Group
 from django.db.models import Count
 from django.utils.safestring import mark_safe
 
@@ -55,16 +56,19 @@ class CookingTimeFilter(admin.SimpleListFilter):
 
     title = 'Время готовки'
     parameter_name = 'cooking_time'
+    ranges = {}
 
     def lookups(self, request, model_admin):
         recipes = model_admin.get_queryset(request)
-        times = sorted(recipes.values_list('cooking_time', flat=True))
-        if not times:
+        times = list(
+            recipes.order_by('cooking_time')
+            .values_list('cooking_time', flat=True)
+            .distinct()
+        )
+        if len(times) < 3:
             return ()
         fast = times[len(times) // 3]
         medium = times[len(times) * 2 // 3]
-        if fast >= medium:
-            return ()
         self.ranges = {
             'fast': (
                 f'быстрее {fast} мин', {'cooking_time__lt': fast}
@@ -81,7 +85,7 @@ class CookingTimeFilter(admin.SimpleListFilter):
         ]
 
     def queryset(self, request, recipes):
-        if self.value() in getattr(self, 'ranges', {}):
+        if self.value() in self.ranges:
             return recipes.filter(**self.ranges[self.value()][1])
         return recipes
 
@@ -113,8 +117,9 @@ class UserAdmin(RecipesCountMixin, DjangoUserAdmin):
         HasRecipesFilter, HasSubscriptionsFilter, HasFollowersFilter,
     )
     fieldsets = DjangoUserAdmin.fieldsets + (
-        ('Аватар', {'fields': ('avatar',)}),
+        ('Аватар', {'fields': ('avatar', 'avatar_preview')}),
     )
+    readonly_fields = ('avatar_preview',)
 
     def get_queryset(self, request):
         return super().get_queryset(request).annotate(
@@ -173,7 +178,7 @@ class RecipeIngredientInline(admin.TabularInline):
 @admin.register(Recipe)
 class RecipeAdmin(admin.ModelAdmin):
     list_display = (
-        'id', 'name', 'cooking_time', 'author', 'tags_list',
+        'id', 'name', 'cooking_time_display', 'author', 'tags_list',
         'products_list', 'image_preview', 'favorites_count',
     )
     search_fields = (
@@ -182,6 +187,10 @@ class RecipeAdmin(admin.ModelAdmin):
     )
     list_filter = ('tags', 'author', CookingTimeFilter)
     filter_horizontal = ('tags',)
+    fields = (
+        'name', 'author', 'text', 'cooking_time', 'tags',
+        ('image', 'image_preview'), 'favorites_count',
+    )
     readonly_fields = ('favorites_count', 'image_preview')
     inlines = (RecipeIngredientInline,)
 
@@ -191,6 +200,12 @@ class RecipeAdmin(admin.ModelAdmin):
         ).prefetch_related(
             'tags', 'recipe_ingredients__ingredient'
         ).annotate(favorites_total=Count('favorites', distinct=True))
+
+    @admin.display(
+        description=mark_safe('Время<br>(мин)'), ordering='cooking_time'
+    )
+    def cooking_time_display(self, recipe):
+        return recipe.cooking_time
 
     @admin.display(description='В избранном', ordering='favorites_total')
     def favorites_count(self, recipe):
@@ -218,7 +233,17 @@ class RecipeAdmin(admin.ModelAdmin):
         return ''
 
 
+@admin.register(RecipeIngredient)
+class RecipeIngredientAdmin(admin.ModelAdmin):
+    list_display = ('id', 'recipe', 'ingredient', 'amount')
+    search_fields = ('recipe__name', 'ingredient__name')
+    autocomplete_fields = ('ingredient',)
+
+
 @admin.register(Favorite, ShoppingCart)
 class UserRecipeAdmin(admin.ModelAdmin):
     list_display = ('id', 'user', 'recipe')
     search_fields = ('user__username', 'recipe__name')
+
+
+admin.site.unregister(Group)
